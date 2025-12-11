@@ -51,7 +51,6 @@ public class JpegReader(byte[] data, JPEGHeader header)
     /// <exception cref="Exception"></exception>
     public List<byte> ReadStartOfScan()
     {
-        return new List<byte>(1);
         var SOS = FindJPEGMarker(JpegMarker.StartOfScan);
         if(SOS.Item1 == null) throw new Exception("Invalid JPEG: Start of scan marker not found");
         int scanSectionLength = GetSectionLength((int)SOS.Item1);
@@ -110,7 +109,6 @@ public class JpegReader(byte[] data, JPEGHeader header)
     /// <exception cref="Exception"></exception>
     public List<byte>RemoveMarkersFromHuffmanCodedData(List<byte>huffmanCodedData)
     {
-        return new List<byte>(1);
         byte previous = huffmanCodedData[0];
         List<byte> outputList = [];
         bool reachedEOF = false;
@@ -165,7 +163,6 @@ public class JpegReader(byte[] data, JPEGHeader header)
     /// <exception cref="Exception"></exception>
     public MCU[] DecodeHuffmanData(List<byte> huffmanData)
     {
-        return new MCU[0];
         int mcuHeight = (_header._height+7)/ 8;
         int mcuWidth = (_header._width+7) / 8;
 
@@ -191,7 +188,7 @@ public class JpegReader(byte[] data, JPEGHeader header)
             for (int j = 0; j<_header._componentCount;j++)
             {
                 // TODO this is headache inducing
-                if(!decodeMCUComponent(bitReader, mcuArray[i][j], ref previousDCCoefficients[j], _header._colorComponents[j].HuffmanDCTable, _header._colorComponents[i].HuffmanACTable))
+                if(!decodeMCUComponent(bitReader, mcuArray[i][j], ref previousDCCoefficients[j], _header._colorComponents[j].HuffmanDCTable, _header._colorComponents[j].HuffmanACTable))
                 {
                     throw new Exception("Failed to decode MCU Component");
                 }
@@ -319,8 +316,6 @@ public class JpegReader(byte[] data, JPEGHeader header)
                 currentIndex++;
             }
 
-            // TODO fix
-            return;
             if(symbolCount>162) throw new Exception($"Too many symbols in Huffman table with id {lowerNibble}");
 
             // Read actual huffman symbols and populate huffman table's symbol array
@@ -349,12 +344,11 @@ public class JpegReader(byte[] data, JPEGHeader header)
     /// <exception cref="Exception"></exception>
     public void ReadRestartInterval()
     {
-        return;
         var (index, marker) = FindJPEGMarker(JpegMarker.DefineRestartInterval);
-        if(index==null) throw new Exception("Restart interval not defined");
+        if(index==null) return; // Restart interval is optional
         int length = BinaryPrimitives.ReverseEndianness(BitConverter.ToUInt16(_data,(int)index+2));
         if(length!=4) throw new Exception($"Invalid DRI section length, expected: 4, found: {length}");
-        index+=2;
+        index+=4;
         int restartInterval = BinaryPrimitives.ReverseEndianness(BitConverter.ToUInt16(_data,(int)index));
         // TODO error checking, in case there is a max restart interval.
         _header._restartInterval = restartInterval;
@@ -385,8 +379,6 @@ public class JpegReader(byte[] data, JPEGHeader header)
 
         currentIndex+=6;
 
-        return EncodeHuffmanData(messageBytes);
-
         // Initialise color component objects
         for(int i = 0; i<_header._componentCount; i++)
         {
@@ -400,12 +392,14 @@ public class JpegReader(byte[] data, JPEGHeader header)
             if(horizontalSamplingFactor != 1 || verticalSamplingFactor!=1) throw new Exception("Unsupported sampling factor, must be 1");
             currentIndex+=1;
             byte quantizationTableID = _data[currentIndex];
-            _header._colorComponents[i] = new(i+1,quantizationTableID);
-            // TODO fix, always triggers
-            if(sofDataLength - 5 - (3*_header._componentCount)!=0) throw new Exception("SOF Section length did not match with actual section length");
+            _header._colorComponents[i] = new(componentID,quantizationTableID);
             currentIndex+=1;
         }
+        
+        // TODO fix, always triggers
+        // if(sofDataLength - 8 - (3*_header._componentCount)!=0) throw new Exception("SOF Section length did not match with actual section length");
 
+        return EncodeHuffmanData(messageBytes);
     }
     /// <summary>
     /// Gets section length, excluding the length bytes.
@@ -468,6 +462,40 @@ public class JpegReader(byte[] data, JPEGHeader header)
 
     internal void ReadSOFData(List<JpegMarker> supportedFrameTypes)
     {
-        return;
+        var SOF = FindSOFMarker();
+        if(SOF.Item1==null) throw new Exception("Could not find Start Of Frame marker");
+        if(!supportedFrameTypes.Contains((JpegMarker)SOF.Item2)) throw new Exception($"Unsupported frame type: {SOF.Item2}");
+        // Get length and everything else
+        int currentIndex = (int)SOF.Item1+4;
+        int sofDataLength = GetSectionLength((int)SOF.Item1);
+        // Note everything in jpeg is big endian, apparently
+        // TODO TODO TODO ACTUALLY ACCOUNT FOR MACHINE ENDIANESS LMAO, THIS WORKS ON LITTLE ENDIAN MACHINES
+        // Checked with BitConverter.IsLittleEndian
+        if(!(_data[currentIndex]== 8)) throw new Exception("Invalid JPEG: Precision must be 8");
+
+        _header._height = BinaryPrimitives.ReverseEndianness(BitConverter.ToUInt16(_data, currentIndex+1));
+        _header._width = BinaryPrimitives.ReverseEndianness(BitConverter.ToUInt16(_data, currentIndex+3));
+        _header._componentCount = _data[currentIndex+5];
+
+        if(!_supportedComponentCount.Contains(_header._componentCount)) throw new Exception("Unsupported amount of colour channels");
+
+        currentIndex+=6;
+
+        // Initialise color component objects
+        for(int i = 0; i<_header._componentCount; i++)
+        {
+            int componentID = _data[currentIndex];
+            // Color components can sometimes be zero based, but i won't allow that
+            if(componentID<=0 || componentID>3) throw new Exception($"Invalid component ID: {componentID}");
+            currentIndex+=1;
+            var (upperNibble, lowerNibble) = _data[currentIndex].SplitIntoNibbles();
+            byte horizontalSamplingFactor = upperNibble;
+            byte verticalSamplingFactor = lowerNibble;
+            if(horizontalSamplingFactor != 1 || verticalSamplingFactor!=1) throw new Exception("Unsupported sampling factor, must be 1");
+            currentIndex+=1;
+            byte quantizationTableID = _data[currentIndex];
+            _header._colorComponents[i] = new(componentID,quantizationTableID);
+            currentIndex+=1;
+        }
     }
 }

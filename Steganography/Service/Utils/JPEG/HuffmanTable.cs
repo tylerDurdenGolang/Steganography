@@ -8,12 +8,12 @@ public class HuffmanTable
         _set = true;
     }
     byte _tableID;
-    public byte TableID{get;}
+    public byte TableID => _tableID;
     public uint[] _offsets = new uint[17];
     public byte[] _symbols = new byte[162];
     public uint[] _codes = new uint[162];
     bool _set = false;
-    public bool Set{get;}
+    public bool Set => _set;
 
     public void GenerateCodeList()
     {

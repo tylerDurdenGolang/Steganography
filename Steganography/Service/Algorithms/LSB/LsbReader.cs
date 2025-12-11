@@ -11,7 +11,7 @@ internal static class LsbReader
         for (int i = 0; i < 32; i++)
         {
             Rgba32 pixel = image[0, i];
-            messageLength |= ((pixel.R & 1) << (7 - (i % 8)));
+            messageLength |= ((pixel.R & 1) << (31 - i));
         }
 
         byte[] messageBytes = new byte[messageLength];

@@ -14,20 +14,20 @@ internal static class MetadataReader
         ExifProfile profile = image.Metadata.ExifProfile;
         if (profile == null)
         {
-            throw new InvalidOperationException("No Exif profile found in image.");
+            return "";
         }
 
         // Пытаемся получить пользовательский комментарий
         if (!profile.TryGetValue(ExifTag.UserComment, out var value))
         {
-            throw new InvalidOperationException("No user comment found in Exif profile.");
+            return "";
         }
 
         // Предполагаем, что комментарий - это первое значение
         var userComment = value.GetValue();
         if (userComment == null)
         {
-            throw new InvalidOperationException("User comment is null.");
+            return "";
         }
 
         // Конвертируем комментарий в строку

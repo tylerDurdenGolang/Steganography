@@ -7,13 +7,23 @@ internal static class AlphaChannelWriter
 {
     internal static byte[] WriteMessage(Image<Rgba32> image, string message)
     {
+        byte[] messageBytes = Encoding.UTF8.GetBytes(message);
+        byte[] lengthBytes = BitConverter.GetBytes(messageBytes.Length);
+
         StringBuilder binaryMessage = new StringBuilder();
 
-        // Convert ASCII characters to binary string
-        foreach (char character in message)
+        // First, encode the length (32 bits)
+        foreach (byte lengthByte in lengthBytes)
         {
-            string binaryChar = Convert.ToString(character, 2).PadLeft(8, '0');
-            binaryMessage.Append(binaryChar);
+            string binaryByte = Convert.ToString(lengthByte, 2).PadLeft(8, '0');
+            binaryMessage.Append(binaryByte);
+        }
+
+        // Then, encode the message
+        foreach (byte messageByte in messageBytes)
+        {
+            string binaryByte = Convert.ToString(messageByte, 2).PadLeft(8, '0');
+            binaryMessage.Append(binaryByte);
         }
 
         int bitCount = 0;
@@ -22,6 +32,11 @@ internal static class AlphaChannelWriter
         {
             for (int x = 0; x < image.Width; x++)
             {
+                if (bitCount >= binaryMessage.Length)
+                {
+                    break;
+                }
+
                 Rgba32 pixel = image[x, y];
 
                 // Clear the least significant bit of the alpha channel
@@ -33,12 +48,6 @@ internal static class AlphaChannelWriter
                 image[x, y] = pixel;
 
                 bitCount++;
-
-                // Break if the entire message is written
-                if (bitCount >= binaryMessage.Length)
-                {
-                    break;
-                }
             }
             if (bitCount >= binaryMessage.Length)
             {

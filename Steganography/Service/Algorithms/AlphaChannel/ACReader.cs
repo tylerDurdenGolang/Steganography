@@ -9,33 +9,71 @@ internal static class AlphaChannelReader
 {
     internal static string ReadMessage(Image<Rgba32> image)
     {
-        StringBuilder message = new StringBuilder();
+        // First, read the message length (32 bits)
+        StringBuilder lengthBits = new StringBuilder();
+        int bitIndex = 0;
 
-        for (int y = 0; y < image.Height; y++)
+        for (int y = 0; y < image.Height && bitIndex < 32; y++)
         {
-            for (int x = 0; x < image.Width; x++)
+            for (int x = 0; x < image.Width && bitIndex < 32; x++)
             {
                 Rgba32 pixel = image[x, y];
-
-                // Read the message from the alpha channel
                 byte alpha = (byte)(pixel.A & 1);
-                message.Append(alpha);
+                lengthBits.Append(alpha);
+                bitIndex++;
             }
         }
 
-        // Convert binary string to ASCII string
-        string binaryMessage = message.ToString();
-        StringBuilder result = new StringBuilder();
-
-        for (int i = 0; i < binaryMessage.Length; i += 8)
+        // Convert length bits to integer
+        byte[] lengthBytes = new byte[4];
+        for (int i = 0; i < 4; i++)
         {
-            string binaryByte = binaryMessage.Substring(i, 8);
-            byte asciiByte = Convert.ToByte(binaryByte, 2);
-            if (asciiByte == 255)
-                break;
-            result.Append((char)asciiByte);
+            string byteBits = lengthBits.ToString().Substring(i * 8, 8);
+            lengthBytes[i] = Convert.ToByte(byteBits, 2);
+        }
+        int messageLength = BitConverter.ToInt32(lengthBytes, 0);
+
+        if (messageLength <= 0 || messageLength > image.Width * image.Height)
+        {
+            return "";
         }
 
-        return result.ToString();
+        // Now read the actual message
+        StringBuilder messageBits = new StringBuilder();
+        int messageBitsRead = 0;
+        int totalBitsNeeded = messageLength * 8;
+        bitIndex = 0;
+
+        for (int y = 0; y < image.Height && messageBitsRead < totalBitsNeeded; y++)
+        {
+            for (int x = 0; x < image.Width && messageBitsRead < totalBitsNeeded; x++)
+            {
+                if (bitIndex < 32)
+                {
+                    // Skip the length bits
+                    bitIndex++;
+                    continue;
+                }
+
+                Rgba32 pixel = image[x, y];
+                byte alpha = (byte)(pixel.A & 1);
+                messageBits.Append(alpha);
+                bitIndex++;
+                messageBitsRead++;
+            }
+        }
+
+        // Convert binary string to bytes
+        byte[] messageBytes = new byte[messageLength];
+        for (int i = 0; i < messageLength; i++)
+        {
+            if (i * 8 + 8 <= messageBits.Length)
+            {
+                string byteBits = messageBits.ToString().Substring(i * 8, 8);
+                messageBytes[i] = Convert.ToByte(byteBits, 2);
+            }
+        }
+
+        return Encoding.UTF8.GetString(messageBytes);
     }
 }

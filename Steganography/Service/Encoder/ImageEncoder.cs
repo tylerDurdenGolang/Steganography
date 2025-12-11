@@ -60,7 +60,7 @@ public class ImageEncoder(IRepository repository) : IImageEncoder
                 var rgbEncodedImage = Algorithms.LSB.LsbWriter.WriteMessage(rgbImage, message);
                 return repository.SaveImageFromRGB(rgbEncodedImage, extension);  
             case EncodeAlgorithms.AlphaChannel:
-                if (extension == "png") throw new Exception("Unsupported image format.");
+                if (extension != "png") throw new Exception("Unsupported image format.");
                 rgbImage = repository.LoadImageToRGB("encode", imagePath);
                 _encodedImage = AlphaChannelWriter.WriteMessage(rgbImage, message);
                 return repository.SaveImageFromBytes(_encodedImage, extension);

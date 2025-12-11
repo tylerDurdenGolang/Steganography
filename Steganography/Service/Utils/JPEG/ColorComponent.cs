@@ -6,11 +6,11 @@ public class ColorComponent
     byte _verticalSamplingFactor = 1;
     byte _quantizationTableID = 0;
     int _colorComponentID;
-    public int ColorComponentID{get;}
+    public int ColorComponentID => _colorComponentID;
     HuffmanTable _huffmanDCTable;
-    public HuffmanTable HuffmanDCTable{get;}
+    public HuffmanTable HuffmanDCTable => _huffmanDCTable;
     HuffmanTable _huffmanACTable;
-    public HuffmanTable HuffmanACTable{get;}
+    public HuffmanTable HuffmanACTable => _huffmanACTable;
     bool used = false;
     
     public ColorComponent(){}

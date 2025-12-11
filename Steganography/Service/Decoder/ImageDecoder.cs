@@ -60,7 +60,7 @@ namespace Steganography.Service.Decoder
                     if (decodedMessgae != "") return decodedMessgae;
                     return "Image does not have a message";
                 case EncodeAlgorithms.AlphaChannel:
-                    if (extension == "png") throw new Exception("Unsupported image format.");
+                    if (extension != "png") throw new Exception("Unsupported image format.");
                     rgbImage = repository.LoadImageToRGB("decode", imagePath);
                     decodedMessgae = AlphaChannelReader.ReadMessage(rgbImage);
                     if (decodedMessgae != "") return decodedMessgae;
